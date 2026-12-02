@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Address Book
+
+A simple Address Book built with **Next.js** (App Router, TypeScript) and **SQLite**.
+
+## Features
+
+- Add, edit, delete, and list contacts (name, phone, email, address)
+- Live search across all fields
+- SQLite persistence via Node's built-in `node:sqlite` module (no native build step required)
+
+## Requirements
+
+- Node.js **22.5+** (uses the built-in `node:sqlite` module, enabled via the `--experimental-sqlite` flag)
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). A SQLite database file (`addressbook.db`) is created automatically in the project root on first run, with a `contacts` table.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Production build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run start
+```
 
-## Learn More
+## Project structure
 
-To learn more about Next.js, take a look at the following resources:
+- `src/lib/db.ts` — SQLite connection setup and schema
+- `src/app/api/contacts/route.ts` — list (`GET`, with optional `?q=` search) and create (`POST`)
+- `src/app/api/contacts/[id]/route.ts` — get, update (`PUT`), and delete (`DELETE`) a single contact
+- `src/app/page.tsx` — UI: contact form + searchable contact list
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `better-sqlite3` was tried first but its prebuilt native binary segfaulted in this environment, so the app uses Node's built-in `node:sqlite` (`DatabaseSync`) instead — no native compilation needed.
+- `cross-env` is used so the `--experimental-sqlite` flag is set consistently across platforms in the npm scripts.

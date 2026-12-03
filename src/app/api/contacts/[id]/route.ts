@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, Contact, findDuplicateContact, duplicateContactError } from "@/lib/db";
+import {
+  db,
+  Contact,
+  findDuplicateContact,
+  duplicateContactError,
+  isUniqueConstraintError,
+} from "@/lib/db";
 import { validateContact } from "@/lib/validation";
 
 function getContact(id: number) {
@@ -50,9 +56,19 @@ export async function PUT(
     );
   }
 
-  db.prepare(
-    `UPDATE contacts SET name = ?, phone = ?, email = ?, address = ? WHERE id = ?`
-  ).run(name, phone, email, address, contactId);
+  try {
+    db.prepare(
+      `UPDATE contacts SET name = ?, phone = ?, email = ?, address = ?, updated_at = datetime('now') WHERE id = ?`
+    ).run(name, phone, email, address, contactId);
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      return NextResponse.json(
+        { error: "A contact with this name, email, or phone number already exists" },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json(getContact(contactId));
 }

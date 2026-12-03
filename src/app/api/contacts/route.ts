@@ -5,6 +5,7 @@ import {
   findDuplicateContact,
   duplicateContactError,
   escapeLikePattern,
+  isUniqueConstraintError,
 } from "@/lib/db";
 import { validateContact } from "@/lib/validation";
 
@@ -73,15 +74,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const result = db
-    .prepare(
-      `INSERT INTO contacts (name, phone, email, address) VALUES (?, ?, ?, ?)`
-    )
-    .run(name, phone, email, address);
+  try {
+    const result = db
+      .prepare(
+        `INSERT INTO contacts (name, phone, email, address) VALUES (?, ?, ?, ?)`
+      )
+      .run(name, phone, email, address);
 
-  const contact = db
-    .prepare(`SELECT * FROM contacts WHERE id = ?`)
-    .get(result.lastInsertRowid) as Contact;
+    const contact = db
+      .prepare(`SELECT * FROM contacts WHERE id = ?`)
+      .get(result.lastInsertRowid) as Contact;
 
-  return NextResponse.json(contact, { status: 201 });
+    return NextResponse.json(contact, { status: 201 });
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      return NextResponse.json(
+        { error: "A contact with this name, email, or phone number already exists" },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 }

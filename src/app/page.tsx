@@ -21,6 +21,15 @@ type FormState = {
 const EMPTY_FORM: FormState = { name: "", phone: "", email: "", address: "" };
 const PAGE_SIZE = 5;
 
+function formatCreatedAt(createdAt: string) {
+  // SQLite's datetime('now') returns "YYYY-MM-DD HH:MM:SS" in UTC
+  const date = new Date(createdAt.replace(" ", "T") + "Z");
+  return date.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 export default function Home() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [total, setTotal] = useState(0);
@@ -270,6 +279,9 @@ export default function Home() {
                       {contact.phone && <p>{contact.phone}</p>}
                       {contact.email && <p>{contact.email}</p>}
                       {contact.address && <p>{contact.address}</p>}
+                      <p className="text-xs text-gray-400">
+                        Added {formatCreatedAt(contact.created_at)}
+                      </p>
                     </div>
                   </div>
                   <div className="flex gap-2">

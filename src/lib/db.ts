@@ -16,20 +16,31 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    phone TEXT,
-    email TEXT,
-    address TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    phone TEXT NOT NULL,
+    email TEXT NOT NULL,
+    address TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )
 `);
+
+// enforce uniqueness in the database itself, not just in application code
+db.exec(
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_name ON contacts (name COLLATE NOCASE)`
+);
+db.exec(
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_email ON contacts (email COLLATE NOCASE)`
+);
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_phone ON contacts (phone)`);
 
 export type Contact = {
   id: number;
   name: string;
-  phone: string | null;
-  email: string | null;
-  address: string | null;
+  phone: string;
+  email: string;
+  address: string;
   created_at: string;
+  updated_at: string;
 };
 
 export type DuplicateField = "name" | "email" | "phone";
@@ -79,4 +90,11 @@ export function duplicateContactError(match: DuplicateMatch): string {
 // escape LIKE wildcards so a literal "%" or "_" in a search doesn't match everything
 export function escapeLikePattern(input: string): string {
   return input.replace(/[\\%_]/g, "\\$&");
+}
+
+// safety net: findDuplicateContact() catches duplicates up front, but this
+// catches the unique-index violation itself in case of a race between
+// two concurrent requests
+export function isUniqueConstraintError(err: unknown): boolean {
+  return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 }

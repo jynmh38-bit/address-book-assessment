@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, Contact } from "@/lib/db";
+import { db, Contact, findDuplicateContact, duplicateContactError } from "@/lib/db";
+import { validateContact } from "@/lib/validation";
 
 function getContact(id: number) {
   return db.prepare(`SELECT * FROM contacts WHERE id = ?`).get(id) as
@@ -32,16 +33,22 @@ export async function PUT(
     return NextResponse.json({ error: "Contact not found" }, { status: 404 });
   }
 
-  const body = await request.json();
-  const name = (body.name ?? "").trim();
+  const body = await request.json().catch(() => ({}));
+  const validation = validateContact(body);
 
-  if (!name) {
-    return NextResponse.json({ error: "Name is required" }, { status: 400 });
+  if (!validation.valid) {
+    return NextResponse.json({ error: validation.error }, { status: 400 });
   }
 
-  const phone = (body.phone ?? "").trim() || null;
-  const email = (body.email ?? "").trim() || null;
-  const address = (body.address ?? "").trim() || null;
+  const { name, phone, email, address } = validation.data;
+
+  const duplicate = findDuplicateContact({ name, email, phone }, contactId);
+  if (duplicate) {
+    return NextResponse.json(
+      { error: duplicateContactError(duplicate) },
+      { status: 409 }
+    );
+  }
 
   db.prepare(
     `UPDATE contacts SET name = ?, phone = ?, email = ?, address = ? WHERE id = ?`

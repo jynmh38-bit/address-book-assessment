@@ -6,7 +6,8 @@
     "dev": "cross-env NODE_OPTIONS=--experimental-sqlite next dev",
     "build": "cross-env NODE_OPTIONS=--experimental-sqlite next build",
     "start": "cross-env NODE_OPTIONS=--experimental-sqlite next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --experimental-sqlite --import tsx --test tests/validation.test.ts tests/api-contacts.test.ts"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -22,6 +23,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }

@@ -4,8 +4,10 @@ A simple Address Book built with **Next.js** (App Router, TypeScript) and **SQLi
 
 ## Features
 
-- Add, edit, delete, and list contacts (name, phone, email, address)
+- Add, edit, delete, and list contacts (name, phone, email, address), numbered and paginated (5 per page)
 - Live search across all fields
+- Server-side validation: name, phone, email, and address are all required; email/phone must also be well-formed
+- Duplicate detection: rejects a new/updated contact that reuses another contact's name, email, or phone (409)
 - SQLite persistence via Node's built-in `node:sqlite` module (no native build step required)
 
 ## Requirements
@@ -28,14 +30,26 @@ npm run build
 npm run start
 ```
 
+## Tests
+
+```bash
+npm test
+```
+
+Runs an automated suite (Node's built-in test runner, via `tsx`):
+
+- `tests/validation.test.ts` — unit tests for name/email/phone validation
+- `tests/api-contacts.test.ts` — integration tests that call the real API route handlers against an isolated temporary SQLite database, covering create/list/search/update/delete, pagination, 404s, and duplicate-contact (409) rejection
+
 ## Project structure
 
-- `src/lib/db.ts` — SQLite connection setup and schema
+- `src/lib/db.ts` — SQLite connection setup, schema, and duplicate-contact lookup
+- `src/lib/validation.ts` — shared input validation for name/phone/email
 - `src/app/api/contacts/route.ts` — list (`GET`, with optional `?q=` search) and create (`POST`)
 - `src/app/api/contacts/[id]/route.ts` — get, update (`PUT`), and delete (`DELETE`) a single contact
 - `src/app/page.tsx` — UI: contact form + searchable contact list
 
 ## Notes
 
-- `better-sqlite3` was tried first but its prebuilt native binary segfaulted in this environment, so the app uses Node's built-in `node:sqlite` (`DatabaseSync`) instead — no native compilation needed.
-- `cross-env` is used so the `--experimental-sqlite` flag is set consistently across platforms in the npm scripts.
+- Uses Node's built-in `node:sqlite` (`DatabaseSync`) instead of `better-sqlite3`, so there's no native module to compile.
+- `cross-env` sets the `--experimental-sqlite` flag consistently across platforms in the npm scripts.

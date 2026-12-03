@@ -19,9 +19,13 @@ type FormState = {
 };
 
 const EMPTY_FORM: FormState = { name: "", phone: "", email: "", address: "" };
+const PAGE_SIZE = 5;
 
 export default function Home() {
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -29,15 +33,23 @@ export default function Home() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function loadContacts(query = "") {
+  async function loadContacts(query: string, pageNum: number) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/contacts${query ? `?q=${encodeURIComponent(query)}` : ""}`
-      );
+      const params = new URLSearchParams({
+        page: String(pageNum),
+        pageSize: String(PAGE_SIZE),
+      });
+      if (query) params.set("q", query);
+
+      const res = await fetch(`/api/contacts?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to load contacts");
-      setContacts(await res.json());
+      const body = await res.json();
+      setContacts(body.data);
+      setTotal(body.total);
+      setTotalPages(body.totalPages);
+      setPage(body.page);
     } catch {
       setError("Could not load contacts. Please try again.");
     } finally {
@@ -46,7 +58,8 @@ export default function Home() {
   }
 
   useEffect(() => {
-    const timeout = setTimeout(() => loadContacts(search), search ? 300 : 0);
+    // reset to page 1 on every new search
+    const timeout = setTimeout(() => loadContacts(search, 1), search ? 300 : 0);
     return () => clearTimeout(timeout);
   }, [search]);
 
@@ -59,8 +72,8 @@ export default function Home() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim()) {
-      setError("Name is required.");
+    if (!form.name.trim() || !form.phone.trim() || !form.email.trim() || !form.address.trim()) {
+      setError("Name, phone, email, and address are all required.");
       return;
     }
 
@@ -82,7 +95,7 @@ export default function Home() {
       }
 
       resetForm();
-      await loadContacts(search);
+      await loadContacts(search, page);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -107,7 +120,9 @@ export default function Home() {
       const res = await fetch(`/api/contacts/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete contact");
       if (editingId === id) resetForm();
-      await loadContacts(search);
+      // go back a page if we just deleted the last contact on it
+      const isLastOnPage = contacts.length === 1 && page > 1;
+      await loadContacts(search, isLastOnPage ? page - 1 : page);
     } catch {
       setError("Could not delete contact. Please try again.");
     }
@@ -152,10 +167,11 @@ export default function Home() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">
-                Phone
+                Phone *
               </label>
               <input
                 type="text"
+                required
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -164,10 +180,11 @@ export default function Home() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">
-                Email
+                Email *
               </label>
               <input
                 type="email"
+                required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -176,9 +193,10 @@ export default function Home() {
             </div>
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-gray-700">
-                Address
+                Address *
               </label>
               <textarea
+                required
                 value={form.address}
                 onChange={(e) =>
                   setForm({ ...form, address: e.target.value })
@@ -216,7 +234,7 @@ export default function Home() {
         <section className="mt-8">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-lg font-semibold">
-              Contacts {!loading && <span className="text-gray-400">({contacts.length})</span>}
+              Contacts {!loading && <span className="text-gray-400">({total})</span>}
             </h2>
             <input
               type="text"
@@ -239,14 +257,14 @@ export default function Home() {
             )}
 
             {!loading &&
-              contacts.map((contact) => (
+              contacts.map((contact, index) => (
                 <div
                   key={contact.id}
                   className="flex items-start justify-between rounded-lg border border-gray-200 bg-white p-4 shadow-sm"
                 >
                   <div>
                     <p className="font-medium text-gray-900">
-                      {contact.name}
+                      {(page - 1) * PAGE_SIZE + index + 1}. {contact.name}
                     </p>
                     <div className="mt-1 space-y-0.5 text-sm text-gray-500">
                       {contact.phone && <p>{contact.phone}</p>}
@@ -271,6 +289,30 @@ export default function Home() {
                 </div>
               ))}
           </div>
+
+          {!loading && totalPages > 1 && (
+            <div className="mt-4 flex items-center justify-between">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => loadContacts(search, page - 1)}
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="text-sm text-gray-500">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => loadContacts(search, page + 1)}
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </section>
       </main>
     </div>
